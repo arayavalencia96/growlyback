@@ -98,13 +98,13 @@ export function projectCash(
                   : 0n,
             ),
             usd: moneyString(
-              event.currency === 'USD'
+              event.currency === 'USD' || event.currency === 'USDT'
                 ? amount
                 : event.rate
                   ? moneyUnits(event.amount / event.rate)
                   : 0n,
             ),
-            hasUnconvertedAmounts: !event.rate,
+            hasUnconvertedAmounts: event.currency !== 'USDT' && !event.rate,
           });
     const sign = event.direction === 'in' ? 1n : -1n;
     pool.amount += sign * amount;

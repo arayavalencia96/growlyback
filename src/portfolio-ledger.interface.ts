@@ -15,10 +15,12 @@ export interface ICashMovementCandidate extends ILedgerCandidateBase {
 
 export interface IInvestmentOperationCandidate extends ILedgerCandidateBase {
   source: 'operation';
-  type: 'buy' | 'sell';
+  type: 'buy' | 'sell' | 'conversion';
   ticker: string;
   quantity: number;
   totalAmount: number;
+  sourceTicker?: string | null;
+  sourceQuantity?: number | null;
 }
 
 export type PortfolioLedgerCandidate =

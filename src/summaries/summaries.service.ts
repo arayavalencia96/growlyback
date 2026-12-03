@@ -183,16 +183,19 @@ export class SummariesService {
           amount: item.amount,
           rate: item.exchangeRateArsPerUsd,
         })),
-        ...operations.map((item) => ({
-          id: item._id.toString(),
-          date: item.operationDate,
-          priority: item.type === 'buy' ? 1 : 2,
-          platform: item.platform,
-          currency: item.currency,
-          direction: item.type === 'sell' ? ('in' as const) : ('out' as const),
-          amount: item.totalAmount ?? item.netAmount,
-          rate: item.exchangeRateArsPerUsd,
-        })),
+        ...operations
+          .filter((item) => item.type !== 'conversion')
+          .map((item) => ({
+            id: item._id.toString(),
+            date: item.operationDate,
+            priority: item.type === 'buy' ? 1 : 2,
+            platform: item.platform,
+            currency: item.currency,
+            direction:
+              item.type === 'sell' ? ('in' as const) : ('out' as const),
+            amount: item.totalAmount ?? item.netAmount,
+            rate: item.exchangeRateArsPerUsd,
+          })),
         ...cashEntries.map((item) => ({
           id: item._id,
           date: item.effectiveAt,
@@ -309,7 +312,7 @@ export class SummariesService {
   private calculatePlatformBookValues(
     openingBalances: Array<{
       platform: string;
-      currency: 'ARS' | 'USD';
+      currency: 'ARS' | 'USD' | 'USDT';
       amount: number;
       exchangeRateArsPerUsd?: number | null;
     }>,
@@ -355,6 +358,7 @@ export class SummariesService {
       );
     }
     for (const operation of operations) {
+      if (operation.type === 'conversion') continue;
       const converted = this.convert(
         operation.totalAmount ?? operation.netAmount,
         operation.currency,
@@ -382,7 +386,7 @@ export class SummariesService {
   private calculateCashBalances(
     openingBalances: Array<{
       platform: string;
-      currency: 'ARS' | 'USD';
+      currency: 'ARS' | 'USD' | 'USDT';
       amount: number;
     }>,
     movements: GoalMovementDocument[],
@@ -391,7 +395,7 @@ export class SummariesService {
     const balances = new Map<string, ICashBalanceSummary>();
     const apply = (
       platform: string | null | undefined,
-      currency: 'ARS' | 'USD',
+      currency: 'ARS' | 'USD' | 'USDT',
       amount: number,
     ) => {
       const normalizedPlatform = platform?.trim().toUpperCase() || 'GENERAL';
@@ -412,7 +416,8 @@ export class SummariesService {
         movement.currency,
         movement.type === 'contribution' ? movement.amount : -movement.amount,
       );
-    for (const operation of operations)
+    for (const operation of operations) {
+      if (operation.type === 'conversion') continue;
       apply(
         operation.platform,
         operation.currency,
@@ -420,6 +425,7 @@ export class SummariesService {
           ? -(operation.totalAmount ?? operation.netAmount)
           : (operation.totalAmount ?? operation.netAmount),
       );
+    }
 
     return [...balances.values()]
       .filter(({ amount }) => amount !== 0)
@@ -460,7 +466,7 @@ export class SummariesService {
       quantity: number;
       unitPrice?: number | null;
       totalAmount: number;
-      currency: 'ARS' | 'USD';
+      currency: 'ARS' | 'USD' | 'USDT';
       exchangeRateArsPerUsd?: number | null;
     }>,
     entries: CryptoTransferEntryDocument[],
@@ -502,18 +508,47 @@ export class SummariesService {
     const pools = projectPositions(opening, [], until);
     const averageCostPools = projectPositions(averageCostOpening, [], until);
     const events: PositionProjectionEvent[] = [
-      ...operations.map((item) => ({
-        id: item._id.toString(),
-        date: item.operationDate,
-        priority: item.type === 'buy' ? 1 : 2,
-        platform: item.platform,
-        ticker: item.ticker,
-        direction: item.type === 'buy' ? ('in' as const) : ('out' as const),
-        quantity: moneyUnits(item.quantity),
-        amount: item.totalAmount ?? item.netAmount,
-        currency: item.currency,
-        rate: item.exchangeRateArsPerUsd,
-      })),
+      ...operations.flatMap((item): PositionProjectionEvent[] =>
+        item.type === 'conversion'
+          ? [
+              {
+                id: `${item._id.toString()}:source`,
+                date: item.operationDate,
+                priority: 0,
+                platform: item.platform,
+                ticker: item.sourceTicker ?? '',
+                direction: 'out' as const,
+                quantity: moneyUnits(item.sourceQuantity ?? 0),
+              },
+              {
+                id: item._id.toString(),
+                date: item.operationDate,
+                priority: 1,
+                platform: item.platform,
+                ticker: item.ticker,
+                direction: 'in' as const,
+                quantity: moneyUnits(item.quantity),
+                amount: item.totalAmount ?? item.netAmount,
+                currency: item.currency,
+                rate: item.exchangeRateArsPerUsd,
+              },
+            ]
+          : [
+              {
+                id: item._id.toString(),
+                date: item.operationDate,
+                priority: item.type === 'buy' ? 1 : 2,
+                platform: item.platform,
+                ticker: item.ticker,
+                direction:
+                  item.type === 'buy' ? ('in' as const) : ('out' as const),
+                quantity: moneyUnits(item.quantity),
+                amount: item.totalAmount ?? item.netAmount,
+                currency: item.currency,
+                rate: item.exchangeRateArsPerUsd,
+              },
+            ],
+      ),
       ...entries.map((item) => ({
         id: item._id,
         date: item.effectiveAt,
@@ -534,25 +569,59 @@ export class SummariesService {
     );
     const byId = new Map(operations.map((item) => [item._id.toString(), item]));
     const averageCostEvents = new Map<string, PositionProjectionEvent>([
-      ...operations.map((item): [string, PositionProjectionEvent] => [
-        item._id.toString(),
-        {
-          id: item._id.toString(),
-          date: item.operationDate,
-          priority: item.type === 'buy' ? 1 : 2,
-          platform: item.platform,
-          ticker: item.ticker,
-          direction: item.type === 'buy' ? 'in' : 'out',
-          quantity: moneyUnits(item.quantity),
-          amount: resolveAverageCostAmount(
-            item.quantity,
-            item.unitPrice,
-            item.totalAmount ?? item.netAmount,
-          ),
-          currency: item.currency,
-          rate: item.exchangeRateArsPerUsd,
-        },
-      ]),
+      ...operations.flatMap((item): [string, PositionProjectionEvent][] =>
+        item.type === 'conversion'
+          ? [
+              [
+                `${item._id.toString()}:source`,
+                {
+                  id: `${item._id.toString()}:source`,
+                  date: item.operationDate,
+                  priority: 0,
+                  platform: item.platform,
+                  ticker: item.sourceTicker ?? '',
+                  direction: 'out',
+                  quantity: moneyUnits(item.sourceQuantity ?? 0),
+                },
+              ],
+              [
+                item._id.toString(),
+                {
+                  id: item._id.toString(),
+                  date: item.operationDate,
+                  priority: 1,
+                  platform: item.platform,
+                  ticker: item.ticker,
+                  direction: 'in',
+                  quantity: moneyUnits(item.quantity),
+                  amount: item.totalAmount ?? item.netAmount,
+                  currency: item.currency,
+                  rate: item.exchangeRateArsPerUsd,
+                },
+              ],
+            ]
+          : [
+              [
+                item._id.toString(),
+                {
+                  id: item._id.toString(),
+                  date: item.operationDate,
+                  priority: item.type === 'buy' ? 1 : 2,
+                  platform: item.platform,
+                  ticker: item.ticker,
+                  direction: item.type === 'buy' ? 'in' : 'out',
+                  quantity: moneyUnits(item.quantity),
+                  amount: resolveAverageCostAmount(
+                    item.quantity,
+                    item.unitPrice,
+                    item.totalAmount ?? item.netAmount,
+                  ),
+                  currency: item.currency,
+                  rate: item.exchangeRateArsPerUsd,
+                },
+              ],
+            ],
+      ),
       ...entries.map((item): [string, PositionProjectionEvent] => [
         item._id,
         {
@@ -574,7 +643,7 @@ export class SummariesService {
     const realizedProfitDetails: IRealizedProfitDetail[] = [];
     for (const event of events) {
       const operation = byId.get(event.id);
-      if (operation) {
+      if (operation && operation.type !== 'conversion') {
         const proceeds = this.convert(
           operation.totalAmount ?? operation.netAmount,
           operation.currency,
@@ -664,10 +733,15 @@ export class SummariesService {
 
   private convert(
     amount: number,
-    currency: 'ARS' | 'USD',
+    currency: 'ARS' | 'USD' | 'USDT',
     rate: number | null | undefined,
     state: { hasUnconvertedAmounts: boolean },
   ): IMoneyTotals {
+    if (currency === 'USDT')
+      return {
+        ars: rate ? this.round(amount * rate) : 0,
+        usd: this.round(amount),
+      };
     if (!rate) state.hasUnconvertedAmounts = true;
     return currency === 'ARS'
       ? { ars: this.round(amount), usd: rate ? this.round(amount / rate) : 0 }

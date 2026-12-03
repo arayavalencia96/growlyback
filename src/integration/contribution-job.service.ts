@@ -55,7 +55,7 @@ export interface ContributionJobView {
   goalId: string;
   movementId: string;
   amountMinor: number;
-  currency: 'ARS' | 'USD';
+  currency: 'ARS' | 'USD' | 'USDT';
   allocationAmountMinor: number;
   period: string;
   message: string;

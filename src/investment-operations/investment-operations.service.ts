@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { DatabaseService } from '../common/services/database.service';
@@ -57,6 +57,8 @@ export class InvestmentOperationsService {
       quantity: payload.quantity,
       totalAmount: payload.totalAmount,
       currency: payload.currency,
+      sourceTicker: payload.sourceTicker,
+      sourceQuantity: payload.sourceQuantity,
       date: payload.operationDate,
     });
     const operation = await this.databaseService.create(this.operationModel, {
@@ -136,6 +138,14 @@ export class InvestmentOperationsService {
           ? current.exchangeRateArsPerUsd
           : dto.exchangeRateArsPerUsd,
       notes: dto.notes === undefined ? current.notes : dto.notes,
+      sourceTicker:
+        dto.sourceTicker === undefined
+          ? (current.sourceTicker ?? undefined)
+          : dto.sourceTicker,
+      sourceQuantity:
+        dto.sourceQuantity === undefined
+          ? (current.sourceQuantity ?? undefined)
+          : dto.sourceQuantity,
     });
     await this.portfolioLedgerService.validate(
       current.goalId.toString(),
@@ -149,6 +159,8 @@ export class InvestmentOperationsService {
         quantity: payload.quantity,
         totalAmount: payload.totalAmount,
         currency: payload.currency,
+        sourceTicker: payload.sourceTicker,
+        sourceQuantity: payload.sourceQuantity,
         date: payload.operationDate,
       },
       { source: 'operation', id },
@@ -209,6 +221,16 @@ export class InvestmentOperationsService {
   }
 
   private buildPayload(dto: CreateInvestmentOperationDto) {
+    if (
+      dto.type === 'conversion' &&
+      (!dto.sourceTicker?.trim() ||
+        !dto.sourceQuantity ||
+        dto.sourceTicker.trim().toUpperCase() ===
+          dto.ticker.trim().toUpperCase())
+    )
+      throw new BadRequestException(
+        'Una conversi\u00f3n requiere un activo de origen distinto y una cantidad v\u00e1lida.',
+      );
     const quantity = dto.quantity;
     const unitPrice = dto.unitPrice;
     const grossAmount = this.round(quantity * unitPrice);
@@ -236,6 +258,8 @@ export class InvestmentOperationsService {
       grossAmount,
       netAmount: totalAmount,
       currency: dto.currency,
+      sourceTicker: dto.sourceTicker?.trim().toUpperCase() || null,
+      sourceQuantity: dto.sourceQuantity ?? null,
       exchangeRateArsPerUsd: dto.exchangeRateArsPerUsd ?? null,
       notes: dto.notes ?? null,
     };
@@ -277,6 +301,8 @@ export class InvestmentOperationsService {
       currency: operation.currency,
       exchangeRateArsPerUsd: operation.exchangeRateArsPerUsd ?? null,
       notes: operation.notes ?? null,
+      sourceTicker: operation.sourceTicker ?? null,
+      sourceQuantity: operation.sourceQuantity ?? null,
       createdAt: operation.createdAt.toISOString(),
       updatedAt: operation.updatedAt.toISOString(),
     };

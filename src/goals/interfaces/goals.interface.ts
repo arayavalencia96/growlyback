@@ -4,7 +4,7 @@ export type GoalType = (typeof GOAL_TYPES)[number];
 export const GOAL_STATUSES = ['active', 'paused', 'completed'] as const;
 export type GoalStatus = (typeof GOAL_STATUSES)[number];
 
-export const GOAL_CURRENCIES = ['ARS', 'USD'] as const;
+export const GOAL_CURRENCIES = ['ARS', 'USD', 'USDT'] as const;
 export type GoalCurrency = (typeof GOAL_CURRENCIES)[number];
 
 export const GOAL_TRACKING_MODES = [

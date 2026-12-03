@@ -57,7 +57,7 @@ export class CashTransfersService implements OnModuleInit {
     return this.execution.execute(userId, id, 'cash', async (record) => {
       const currency = record.intent.unit;
       if (
-        (currency !== 'ARS' && currency !== 'USD') ||
+        (currency !== 'ARS' && currency !== 'USD' && currency !== 'USDT') ||
         record.intent.unitScale !== 2
       )
         throw new BadRequestException('Moneda de transferencia inválida.');

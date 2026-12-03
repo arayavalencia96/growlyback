@@ -20,6 +20,10 @@ export class InvestmentOperation {
   platform: string;
   @Prop({ required: true, trim: true, uppercase: true, index: true })
   ticker: string;
+  @Prop({ type: String, trim: true, uppercase: true, default: null })
+  sourceTicker?: string | null;
+  @Prop({ type: Number, min: 0.00000001, default: null })
+  sourceQuantity?: number | null;
   @Prop({ required: true, enum: INVESTMENT_OPERATION_TYPES, index: true })
   type: InvestmentOperationType;
   @Prop({ type: Date, default: () => new Date(), index: true })

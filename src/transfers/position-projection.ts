@@ -60,13 +60,13 @@ export function projectPositions(
                   : 0n,
             ),
             usd: moneyString(
-              event.currency === 'USD'
+              event.currency === 'USD' || event.currency === 'USDT'
                 ? moneyUnits(event.amount ?? 0)
                 : event.rate
                   ? moneyUnits((event.amount ?? 0) / event.rate)
                   : 0n,
             ),
-            hasUnconvertedAmounts: !event.rate,
+            hasUnconvertedAmounts: event.currency !== 'USDT' && !event.rate,
           });
     const sign = event.direction === 'in' ? 1n : -1n;
     pool.amount += sign * event.quantity;

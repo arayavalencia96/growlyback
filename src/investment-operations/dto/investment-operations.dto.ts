@@ -33,6 +33,17 @@ export class CreateInvestmentOperationDto {
   @IsNotEmpty()
   @MaxLength(30)
   ticker: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  sourceTicker?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(0.00000001)
+  sourceQuantity?: number;
   @ApiProperty({ enum: INVESTMENT_OPERATION_TYPES })
   @IsIn(INVESTMENT_OPERATION_TYPES)
   type: (typeof INVESTMENT_OPERATION_TYPES)[number];

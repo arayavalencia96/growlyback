@@ -134,6 +134,8 @@ export class PortfolioLedgerService {
           type: item.type,
           platform: this.normalizePlatform(item.platform),
           ticker: item.ticker,
+          sourceTicker: item.sourceTicker,
+          sourceQuantity: item.sourceQuantity,
           quantity: item.quantity,
           totalAmount: item.totalAmount ?? item.netAmount,
           currency: item.currency,
@@ -173,6 +175,21 @@ export class PortfolioLedgerService {
           );
       }
       if (event.source === 'operation' || event.source === 'asset-transfer') {
+        if (event.source === 'operation' && event.type === 'conversion') {
+          const sourceKey = this.positionKey(
+            event.platform,
+            event.sourceTicker ?? '',
+          );
+          const sourceNext =
+            (positions.get(sourceKey) ?? 0n) -
+            moneyUnits(event.sourceQuantity ?? 0);
+          if (sourceNext < 0n)
+            throw new BadRequestException({
+              code: 'INSUFFICIENT_BALANCE',
+              message: `Insufficient position for ${event.sourceTicker} on ${event.platform}`,
+            });
+          positions.set(sourceKey, sourceNext);
+        }
         const key = this.positionKey(event.platform, event.ticker);
         const quantity =
           event.source === 'operation'
@@ -180,7 +197,11 @@ export class PortfolioLedgerService {
             : BigInt(event.quantityUnits) *
               10n ** BigInt(8 - event.quantityScale);
         const direction =
-          event.type === 'buy' || event.type === 'asset_in' ? 1n : -1n;
+          event.type === 'buy' ||
+          event.type === 'conversion' ||
+          event.type === 'asset_in'
+            ? 1n
+            : -1n;
         const next = (positions.get(key) ?? 0n) + direction * quantity;
         if (next < 0n)
           throw new BadRequestException({
@@ -189,7 +210,11 @@ export class PortfolioLedgerService {
           });
         positions.set(key, next);
       }
-      if (event.source === 'asset-transfer') continue;
+      if (
+        event.source === 'asset-transfer' ||
+        (event.source === 'operation' && event.type === 'conversion')
+      )
+        continue;
       if (
         goal.trackingMode === 'legacy' &&
         !requireCashBalance &&
@@ -225,7 +250,7 @@ export class PortfolioLedgerService {
     if (event.source === 'transfer') return event.type === 'cash_in' ? 0 : 3;
     if (event.source === 'movement')
       return event.type === 'contribution' ? 0 : 3;
-    return event.type === 'buy' ? 1 : 2;
+    return event.type === 'conversion' ? 1 : event.type === 'buy' ? 1 : 2;
   }
 
   private normalizePlatform(value?: string | null): string {

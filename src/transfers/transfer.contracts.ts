@@ -1,6 +1,6 @@
 import type { GoalReference } from '../goals/goal-references';
 
-export type TransferCurrency = 'ARS' | 'USD';
+export type TransferCurrency = 'ARS' | 'USD' | 'USDT';
 export type TransferStatus = 'pending' | 'completed' | 'rejected';
 
 export interface TransferEndpoint {

@@ -5,7 +5,7 @@ export interface ReserveContributionInput {
   linkId: string;
   allocationId: string;
   period: string;
-  currency: 'ARS' | 'USD';
+  currency: 'ARS' | 'USD' | 'USDT';
   amountMinor: number;
   allocationAmountMinor: number;
   exchangeRateArsPerUsd: number;

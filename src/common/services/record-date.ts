@@ -8,10 +8,9 @@ export function currentRecordDay(now = new Date()): string {
 }
 
 export function newRecordDate(value?: string): Date {
-  const now = new Date();
-  // Keep the actual instant for today's entries so they remain ordered after
-  // any transfers already performed today. Historical days are stored at noon
-  // UTC, which keeps their selected Buenos Aires calendar day intact.
-  if (!value || value === currentRecordDay(now)) return now;
-  return new Date(`${value}T12:00:00.000Z`);
+  // Operation forms work with a calendar day. Noon UTC prevents the selected
+  // day from moving backwards in Argentina while keeping the ISO date itself
+  // equal to the day the user chose.
+  const day = value || currentRecordDay();
+  return new Date(`${day}T12:00:00.000Z`);
 }

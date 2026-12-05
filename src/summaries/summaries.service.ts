@@ -183,19 +183,47 @@ export class SummariesService {
           amount: item.amount,
           rate: item.exchangeRateArsPerUsd,
         })),
-        ...operations
-          .filter((item) => item.type !== 'conversion')
-          .map((item) => ({
-            id: item._id.toString(),
-            date: item.operationDate,
-            priority: item.type === 'buy' ? 1 : 2,
-            platform: item.platform,
-            currency: item.currency,
-            direction:
-              item.type === 'sell' ? ('in' as const) : ('out' as const),
-            amount: item.totalAmount ?? item.netAmount,
-            rate: item.exchangeRateArsPerUsd,
-          })),
+        ...operations.flatMap((item): CashProjectionEvent[] => {
+          if (item.type !== 'conversion')
+            return [
+              {
+                id: item._id.toString(),
+                date: item.operationDate,
+                priority: item.type === 'buy' ? 1 : 2,
+                platform: item.platform,
+                currency: item.currency,
+                direction:
+                  item.type === 'sell' ? ('in' as const) : ('out' as const),
+                amount: item.totalAmount ?? item.netAmount,
+                rate: item.exchangeRateArsPerUsd,
+              },
+            ];
+
+          const events: CashProjectionEvent[] = [];
+          if (this.isCashCurrency(item.sourceTicker))
+            events.push({
+              id: `${item._id.toString()}:source`,
+              date: item.operationDate,
+              priority: 0,
+              platform: item.platform,
+              currency: item.sourceTicker,
+              direction: 'out',
+              amount: item.sourceQuantity ?? 0,
+              rate: item.exchangeRateArsPerUsd,
+            });
+          if (this.isCashCurrency(item.ticker))
+            events.push({
+              id: item._id.toString(),
+              date: item.operationDate,
+              priority: 1,
+              platform: item.platform,
+              currency: item.ticker,
+              direction: 'in',
+              amount: item.quantity,
+              rate: item.exchangeRateArsPerUsd,
+            });
+          return events;
+        }),
         ...cashEntries.map((item) => ({
           id: item._id,
           date: item.effectiveAt,
@@ -417,7 +445,17 @@ export class SummariesService {
         movement.type === 'contribution' ? movement.amount : -movement.amount,
       );
     for (const operation of operations) {
-      if (operation.type === 'conversion') continue;
+      if (operation.type === 'conversion') {
+        if (this.isCashCurrency(operation.sourceTicker))
+          apply(
+            operation.platform,
+            operation.sourceTicker,
+            -(operation.sourceQuantity ?? 0),
+          );
+        if (this.isCashCurrency(operation.ticker))
+          apply(operation.platform, operation.ticker, operation.quantity);
+        continue;
+      }
       apply(
         operation.platform,
         operation.currency,
@@ -511,27 +549,35 @@ export class SummariesService {
       ...operations.flatMap((item): PositionProjectionEvent[] =>
         item.type === 'conversion'
           ? [
-              {
-                id: `${item._id.toString()}:source`,
-                date: item.operationDate,
-                priority: 0,
-                platform: item.platform,
-                ticker: item.sourceTicker ?? '',
-                direction: 'out' as const,
-                quantity: moneyUnits(item.sourceQuantity ?? 0),
-              },
-              {
-                id: item._id.toString(),
-                date: item.operationDate,
-                priority: 1,
-                platform: item.platform,
-                ticker: item.ticker,
-                direction: 'in' as const,
-                quantity: moneyUnits(item.quantity),
-                amount: item.totalAmount ?? item.netAmount,
-                currency: item.currency,
-                rate: item.exchangeRateArsPerUsd,
-              },
+              ...(!this.isCashCurrency(item.sourceTicker)
+                ? [
+                    {
+                      id: `${item._id.toString()}:source`,
+                      date: item.operationDate,
+                      priority: 0,
+                      platform: item.platform,
+                      ticker: item.sourceTicker ?? '',
+                      direction: 'out' as const,
+                      quantity: moneyUnits(item.sourceQuantity ?? 0),
+                    },
+                  ]
+                : []),
+              ...(!this.isCashCurrency(item.ticker)
+                ? [
+                    {
+                      id: item._id.toString(),
+                      date: item.operationDate,
+                      priority: 1,
+                      platform: item.platform,
+                      ticker: item.ticker,
+                      direction: 'in' as const,
+                      quantity: moneyUnits(item.quantity),
+                      amount: item.totalAmount ?? item.netAmount,
+                      currency: item.currency,
+                      rate: item.exchangeRateArsPerUsd,
+                    },
+                  ]
+                : []),
             ]
           : [
               {
@@ -714,6 +760,10 @@ export class SummariesService {
 
   private poolValue(pool: CashPool): IMoneyTotals {
     return { ars: Number(pool.ars) / 1e8, usd: Number(pool.usd) / 1e8 };
+  }
+
+  private isCashCurrency(value?: string | null): value is 'ARS' | 'USD' {
+    return value === 'ARS' || value === 'USD';
   }
 
   private async snapshot<T>(work: () => Promise<T>): Promise<T> {

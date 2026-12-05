@@ -176,19 +176,18 @@ export class PortfolioLedgerService {
       }
       if (event.source === 'operation' || event.source === 'asset-transfer') {
         if (event.source === 'operation' && event.type === 'conversion') {
-          const sourceKey = this.positionKey(
-            event.platform,
-            event.sourceTicker ?? '',
-          );
-          const sourceNext =
-            (positions.get(sourceKey) ?? 0n) -
-            moneyUnits(event.sourceQuantity ?? 0);
-          if (sourceNext < 0n)
-            throw new BadRequestException({
-              code: 'INSUFFICIENT_BALANCE',
-              message: `Insufficient position for ${event.sourceTicker} on ${event.platform}`,
-            });
-          positions.set(sourceKey, sourceNext);
+          this.applyConversionSource({
+            cash,
+            positions,
+            platform: event.platform,
+            ticker: event.sourceTicker ?? '',
+            quantity: event.sourceQuantity ?? 0,
+          });
+
+          if (this.isCashCurrency(event.ticker)) {
+            this.addCash(cash, event.platform, event.ticker, event.quantity);
+            continue;
+          }
         }
         const key = this.positionKey(event.platform, event.ticker);
         const quantity =
@@ -259,6 +258,58 @@ export class PortfolioLedgerService {
 
   private cashKey(platform: string, currency: string): string {
     return `${this.normalizePlatform(platform)}:${currency}`;
+  }
+
+  private isCashCurrency(ticker: string): boolean {
+    return (
+      ticker.trim().toUpperCase() === 'ARS' ||
+      ticker.trim().toUpperCase() === 'USD'
+    );
+  }
+
+  private applyConversionSource({
+    cash,
+    positions,
+    platform,
+    ticker,
+    quantity,
+  }: {
+    cash: Map<string, number>;
+    positions: Map<string, bigint>;
+    platform: string;
+    ticker: string;
+    quantity: number;
+  }): void {
+    if (this.isCashCurrency(ticker)) {
+      const key = this.cashKey(platform, ticker);
+      const next = this.round((cash.get(key) ?? 0) - quantity);
+      if (next < -0.00000001)
+        throw new BadRequestException({
+          code: 'INSUFFICIENT_BALANCE',
+          message: `Insufficient cash in ${ticker.toUpperCase()} on ${platform}`,
+        });
+      cash.set(key, next);
+      return;
+    }
+
+    const key = this.positionKey(platform, ticker);
+    const next = (positions.get(key) ?? 0n) - moneyUnits(quantity);
+    if (next < 0n)
+      throw new BadRequestException({
+        code: 'INSUFFICIENT_BALANCE',
+        message: `Insufficient position for ${ticker.toUpperCase()} on ${platform}`,
+      });
+    positions.set(key, next);
+  }
+
+  private addCash(
+    cash: Map<string, number>,
+    platform: string,
+    currency: string,
+    amount: number,
+  ): void {
+    const key = this.cashKey(platform, currency);
+    cash.set(key, this.round((cash.get(key) ?? 0) + amount));
   }
 
   private positionKey(platform: string, ticker: string): string {

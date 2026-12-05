@@ -7,9 +7,12 @@ describe('record date', () => {
     );
   });
 
-  it('keeps an explicitly selected historic day', () => {
+  it('keeps the selected calendar day, including today', () => {
     expect(newRecordDate('2026-01-15').toISOString()).toBe(
       '2026-01-15T00:00:00.000Z',
+    );
+    expect(newRecordDate('2026-12-04').toISOString()).toBe(
+      '2026-12-04T00:00:00.000Z',
     );
   });
 });

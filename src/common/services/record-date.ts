@@ -8,7 +8,9 @@ export function currentRecordDay(now = new Date()): string {
 }
 
 export function newRecordDate(value?: string): Date {
-  const now = new Date();
-  if (!value || value === currentRecordDay(now)) return now;
-  return new Date(value);
+  // Operation forms select a calendar day, not a time. Persisting "today" as
+  // the current instant made Argentina's evening appear as the following day
+  // when the ISO date was rendered in UTC.
+  const day = value || currentRecordDay();
+  return new Date(`${day}T00:00:00.000Z`);
 }

@@ -81,8 +81,8 @@ export class PortfolioLedgerService {
               ?.operationDate
           : undefined;
     if (
-      (candidate && candidate.date.getTime() <= cutoff) ||
-      (removed && removed.getTime() <= cutoff)
+      (candidate && this.isBeforeTransferDay(candidate.date, cutoff)) ||
+      (removed && this.isBeforeTransferDay(removed, cutoff))
     )
       throw new ConflictException(
         'No se puede modificar el historial previo a una transferencia: conserva sus saldos y costos contables.',
@@ -250,6 +250,20 @@ export class PortfolioLedgerService {
     if (event.source === 'movement')
       return event.type === 'contribution' ? 0 : 3;
     return event.type === 'conversion' ? 1 : event.type === 'buy' ? 1 : 2;
+  }
+
+  private isBeforeTransferDay(date: Date, cutoff: number): boolean {
+    if (!Number.isFinite(cutoff)) return false;
+    return this.recordDay(date) < this.recordDay(new Date(cutoff));
+  }
+
+  private recordDay(value: Date): string {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Buenos_Aires',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(value);
   }
 
   private normalizePlatform(value?: string | null): string {

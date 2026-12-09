@@ -30,6 +30,7 @@ import {
 } from './cash-projection';
 import { normalizeTransferIntent } from './transfer.rules';
 import { catalogAsset } from '../assets/asset-catalog';
+import { operationCashEvents } from './operation-cash-events';
 import type { TransferIntent } from './transfer.contracts';
 
 interface TransferContextSnapshot extends Goal {
@@ -187,17 +188,7 @@ export class TransferFormService {
             amount: item.amount,
             rate: item.exchangeRateArsPerUsd,
           })),
-          ...operations.map((item) => ({
-            id: item._id.toString(),
-            date: item.operationDate,
-            priority: item.type === 'buy' ? 1 : 2,
-            platform: item.platform,
-            currency: item.currency,
-            direction:
-              item.type === 'sell' ? ('in' as const) : ('out' as const),
-            amount: item.totalAmount ?? item.netAmount,
-            rate: item.exchangeRateArsPerUsd,
-          })),
+          ...operations.flatMap(operationCashEvents),
           ...cash.map((item) => ({
             id: item._id,
             date: item.effectiveAt,
@@ -256,11 +247,15 @@ export class TransferFormService {
             const trades = operations.filter(
               (row) =>
                 row.platform === platform &&
-                row.ticker === asset.ticker &&
+                (row.ticker === asset.ticker ||
+                  row.sourceTicker === asset.ticker) &&
                 row.operationDate <= now,
             );
             if (
-              [...initial, ...trades].some(
+              [
+                ...initial,
+                ...trades.filter((row) => row.ticker === asset.ticker),
+              ].some(
                 (row) =>
                   storedAsset(row.ticker, row.assetId)?.assetId !==
                   asset.assetId,
@@ -277,7 +272,11 @@ export class TransferFormService {
             );
             for (const row of trades)
               quantity +=
-                (row.type === 'buy' ? 1n : -1n) * moneyUnits(row.quantity);
+                row.type === 'conversion'
+                  ? row.sourceTicker === asset.ticker
+                    ? -moneyUnits(row.sourceQuantity ?? 0)
+                    : moneyUnits(row.quantity)
+                  : (row.type === 'buy' ? 1n : -1n) * moneyUnits(row.quantity);
             for (const row of crypto.filter(
               (item) =>
                 item.platform === platform &&

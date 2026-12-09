@@ -21,6 +21,7 @@ import {
   type TransferEntryDocument,
 } from './entity/transfer-entry.entity';
 import { TransferExecutionService } from './transfer-execution.service';
+import { operationCashEvents } from './operation-cash-events';
 import type {
   TransferRecord,
   TransferCurrency,
@@ -57,7 +58,7 @@ export class CashTransfersService implements OnModuleInit {
     return this.execution.execute(userId, id, 'cash', async (record) => {
       const currency = record.intent.unit;
       if (
-        (currency !== 'ARS' && currency !== 'USD' && currency !== 'USDT') ||
+        (currency !== 'ARS' && currency !== 'USD') ||
         record.intent.unitScale !== 2
       )
         throw new BadRequestException('Moneda de transferencia inválida.');
@@ -181,16 +182,7 @@ export class CashTransfersService implements OnModuleInit {
         amount: item.amount,
         rate: item.exchangeRateArsPerUsd,
       })),
-      ...operations.map((item) => ({
-        id: item._id.toString(),
-        date: item.operationDate,
-        priority: item.type === 'buy' ? 1 : 2,
-        platform: item.platform,
-        currency: item.currency,
-        direction: item.type === 'sell' ? ('in' as const) : ('out' as const),
-        amount: item.totalAmount ?? item.netAmount,
-        rate: item.exchangeRateArsPerUsd,
-      })),
+      ...operations.flatMap(operationCashEvents),
       ...entries.map((item) => ({
         id: item._id,
         date: item.effectiveAt,

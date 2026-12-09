@@ -6,6 +6,12 @@ Growly registra la cartera y sus movimientos. Cashy conserva el presupuesto mens
 
 Las transferencias de Growly son registros internos entre objetivos y plataformas. No envían dinero ni activos a un banco, broker o red, no convierten monedas y no consumen ni restituyen presupuesto de Cashy.
 
+ARS y USD son siempre saldos de caja disponibles por objetivo y plataforma. Los aportes confirmados desde Cashy se registran como aportes a esa caja; una transferencia interna debita el origen y acredita el destino sin crear una inversión ni un nuevo aporte. USDT es una posición de criptomoneda y se transfiere mediante la ruta de activos.
+
+Las operaciones nuevas son siempre conversiones entre dos unidades en la misma plataforma y objetivo. ARS y USD son caja; USDT y los demás activos son posiciones. Una conversión que entrega una posición reconoce el resultado respecto de su costo promedio, incluso cuando recibe otra inversión. La nueva posición toma como costo el valor recibido en ARS o USD que carga el usuario. Cuando interviene ARS o USD, el valor total debe coincidir con la cantidad de esa moneda. En conversiones directas ARS/USD, ambas cantidades deben corresponder a la cotización ARS por USD ingresada, con una tolerancia de un centavo de ARS. Las conversiones entre ARS y USD no generan un resultado realizado de inversión. No se modifican automáticamente los registros anteriores.
+
+El alta de operaciones (`POST /investment-operations`) recibe `type: "conversion"`, `sourceTicker`, `sourceQuantity`, `ticker`, `quantity`, `platform`, `currency`, `totalAmount` y `exchangeRateArsPerUsd`. `currency` es ARS o USD; la cotización representa ARS por USD. `unitPrice` es opcional y el servidor lo calcula como valor total dividido por cantidad recibida. Al modificar una operación se recalculan estos valores y se valida el saldo histórico. Las operaciones anteriores de tipo compra o venta siguen visibles en el historial, pero el alta nueva no las admite.
+
 ## Configuración
 
 Las variables están documentadas en `.env.template`. Para habilitar la integración se requieren URLs HTTPS en producción y dos secretos distintos de al menos 32 caracteres.

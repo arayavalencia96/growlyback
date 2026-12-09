@@ -237,6 +237,10 @@ export class GoalsMovementsService {
     notes: string | null;
     fundingSource?: GoalMovement['fundingSource'];
   } {
+    if (dto.currency === 'USDT')
+      throw new BadRequestException(
+        'USDT es una posici\u00f3n, no dinero disponible.',
+      );
     return {
       type: dto.type,
       fundingSource:

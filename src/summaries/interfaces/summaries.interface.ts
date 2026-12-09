@@ -18,6 +18,7 @@ export interface IRealizedProfitDetail {
   operationId: string;
   platform: string;
   ticker: string;
+  destinationTicker?: string;
   quantity: number;
   operationDate: Date;
   costBasis: IMoneyTotals;

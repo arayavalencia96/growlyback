@@ -221,31 +221,59 @@ export class InvestmentOperationsService {
   }
 
   private buildPayload(dto: CreateInvestmentOperationDto) {
-    if (
-      dto.type === 'conversion' &&
-      (!dto.sourceTicker?.trim() ||
-        !dto.sourceQuantity ||
-        dto.sourceTicker.trim().toUpperCase() ===
-          dto.ticker.trim().toUpperCase())
-    )
+    const ticker = dto.ticker.trim().toUpperCase();
+    const sourceTicker = dto.sourceTicker?.trim().toUpperCase();
+    if (!sourceTicker || !dto.sourceQuantity || sourceTicker === ticker)
       throw new BadRequestException(
         'Una conversi\u00f3n requiere un activo de origen distinto y una cantidad v\u00e1lida.',
       );
+    if (dto.currency === 'USDT')
+      throw new BadRequestException(
+        'Valu\u00e1 la conversi\u00f3n en ARS o USD.',
+      );
+    if (!dto.exchangeRateArsPerUsd)
+      throw new BadRequestException(
+        'Ingres\u00e1 una cotizaci\u00f3n ARS por USD.',
+      );
+    const destinationIsCash = ticker === 'ARS' || ticker === 'USD';
+    const sourceIsCash = sourceTicker === 'ARS' || sourceTicker === 'USD';
+    if (destinationIsCash && sourceIsCash) {
+      const arsQuantity =
+        sourceTicker === 'ARS' ? dto.sourceQuantity : dto.quantity;
+      const usdQuantity =
+        sourceTicker === 'USD' ? dto.sourceQuantity : dto.quantity;
+      if (
+        Math.abs(arsQuantity - usdQuantity * dto.exchangeRateArsPerUsd) > 0.01
+      )
+        throw new BadRequestException(
+          'Los montos ARS y USD no coinciden con la cotizaci\u00f3n ingresada.',
+        );
+    }
+    const cashTicker = destinationIsCash
+      ? ticker
+      : sourceIsCash
+        ? sourceTicker
+        : null;
+    const cashQuantity = destinationIsCash ? dto.quantity : dto.sourceQuantity;
+    if (
+      cashTicker &&
+      (dto.currency !== cashTicker ||
+        Math.abs(dto.totalAmount - cashQuantity) > 0.00000001)
+    )
+      throw new BadRequestException(
+        'Para una conversi\u00f3n con ARS o USD, el valor total debe coincidir con la cantidad de esa moneda.',
+      );
     const quantity = dto.quantity;
-    const unitPrice = dto.unitPrice;
+    const unitPrice = Math.max(
+      0.00000001,
+      this.round(dto.totalAmount / quantity),
+    );
     const grossAmount = this.round(quantity * unitPrice);
     const totalAmount = this.round(dto.totalAmount);
-    const fees = this.round(
-      Math.max(
-        0,
-        dto.type === 'buy'
-          ? totalAmount - grossAmount
-          : grossAmount - totalAmount,
-      ),
-    );
+    const fees = 0;
     return {
       platform: dto.platform.trim().toUpperCase(),
-      ticker: dto.ticker.trim().toUpperCase(),
+      ticker,
       assetId: resolveAssetId(dto.ticker, dto.assetId),
       type: dto.type,
       operationDate: dto.operationDate
@@ -258,7 +286,7 @@ export class InvestmentOperationsService {
       grossAmount,
       netAmount: totalAmount,
       currency: dto.currency,
-      sourceTicker: dto.sourceTicker?.trim().toUpperCase() || null,
+      sourceTicker,
       sourceQuantity: dto.sourceQuantity ?? null,
       exchangeRateArsPerUsd: dto.exchangeRateArsPerUsd ?? null,
       notes: dto.notes ?? null,

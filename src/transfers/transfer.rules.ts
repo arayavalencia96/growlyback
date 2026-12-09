@@ -74,11 +74,7 @@ export function normalizeTransferIntent(
   let scale: number;
   let quantity: string;
   if (intent.kind === 'cash') {
-    if (
-      intent.currency !== 'ARS' &&
-      intent.currency !== 'USD' &&
-      intent.currency !== 'USDT'
-    )
+    if (intent.currency !== 'ARS' && intent.currency !== 'USD')
       invalid('INVALID_CURRENCY', 'Solo se permite transferir ARS o USD.');
     unit = intent.currency;
     scale = 2;

@@ -44,18 +44,21 @@ export class CreateInvestmentOperationDto {
   @IsNumber({ maxDecimalPlaces: 8 })
   @Min(0.00000001)
   sourceQuantity?: number;
-  @ApiProperty({ enum: INVESTMENT_OPERATION_TYPES })
-  @IsIn(INVESTMENT_OPERATION_TYPES)
+  @ApiProperty({ enum: ['conversion'] })
+  @IsIn(['conversion'])
   type: (typeof INVESTMENT_OPERATION_TYPES)[number];
   @ApiPropertyOptional() @IsOptional() @IsDateString() operationDate?: string;
   @ApiProperty({ example: 10 })
   @IsNumber({ maxDecimalPlaces: 8 })
   @Min(0.00000001)
   quantity: number;
-  @ApiProperty({ example: 25.5 })
+  @ApiPropertyOptional({
+    description: 'Calculated by the server for conversions',
+  })
+  @IsOptional()
   @IsNumber({ maxDecimalPlaces: 8 })
   @Min(0.00000001)
-  unitPrice: number;
+  unitPrice?: number;
   @ApiProperty({ example: 258.75 })
   @IsNumber({ maxDecimalPlaces: 8 })
   @Min(0.00000001)

@@ -56,6 +56,21 @@ describe('normalizeTransferIntent', () => {
     expect(result.debitUnits).toBe('1022345678');
   });
 
+  it('rejects USDT as cash even though it can be transferred as crypto', () => {
+    expect(() =>
+      normalizeTransferIntent({
+        idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+        kind: 'cash',
+        source,
+        destination,
+        currency: 'USDT',
+        amount: '10',
+        fee: '0',
+        notes: '',
+      }),
+    ).toThrow(BadRequestException);
+  });
+
   it('rejects equal endpoints and unsupported securities', () => {
     expect(() =>
       normalizeTransferIntent({

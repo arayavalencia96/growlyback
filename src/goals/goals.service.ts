@@ -236,6 +236,18 @@ export class GoalsService {
 
     const cash = dto.openingCashBalances ?? [];
     const positions = dto.openingPositions ?? [];
+    if (cash.some((item) => item.currency === 'USDT'))
+      throw new BadRequestException(
+        'USDT es una posici\u00f3n, no dinero disponible.',
+      );
+    if (
+      positions.some((item) =>
+        ['ARS', 'USD'].includes(item.ticker.trim().toUpperCase()),
+      )
+    )
+      throw new BadRequestException(
+        'ARS y USD deben cargarse como dinero disponible.',
+      );
     if (
       dto.trackingMode === 'from_scratch' &&
       (cash.length || positions.length)

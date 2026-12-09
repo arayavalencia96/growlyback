@@ -95,7 +95,7 @@ export class CryptoTransfersService implements OnModuleInit {
         transferId: record.id,
         userId,
         assetId: asset.assetId,
-        ticker: asset.ticker,
+        $or: [{ ticker: asset.ticker }, { sourceTicker: asset.ticker }],
         quantityScale: asset.quantityScale,
         effectiveAt: new Date(record.effectiveAt),
       };
@@ -186,7 +186,10 @@ export class CryptoTransfersService implements OnModuleInit {
       (item) => item.platform === platform && item.ticker === asset.ticker,
     );
     if (
-      [...opening, ...operations].some(
+      [
+        ...opening,
+        ...operations.filter((item) => item.ticker === asset.ticker),
+      ].some(
         (item) =>
           storedAsset(item.ticker, item.assetId)?.assetId !== asset.assetId,
       )
@@ -215,11 +218,25 @@ export class CryptoTransfersService implements OnModuleInit {
       ...operations.map((item) => ({
         id: item._id.toString(),
         date: item.operationDate,
-        priority: item.type === 'buy' ? 1 : 2,
+        priority:
+          item.type === 'conversion' && item.sourceTicker === asset.ticker
+            ? 0
+            : item.type === 'sell'
+              ? 2
+              : 1,
         platform,
         ticker: asset.ticker,
-        direction: item.type === 'buy' ? ('in' as const) : ('out' as const),
-        quantity: moneyUnits(item.quantity),
+        direction:
+          item.type === 'conversion' && item.sourceTicker === asset.ticker
+            ? ('out' as const)
+            : item.type === 'sell'
+              ? ('out' as const)
+              : ('in' as const),
+        quantity: moneyUnits(
+          item.type === 'conversion' && item.sourceTicker === asset.ticker
+            ? (item.sourceQuantity ?? 0)
+            : item.quantity,
+        ),
         amount: item.totalAmount ?? item.netAmount,
         currency: item.currency,
         rate: item.exchangeRateArsPerUsd,

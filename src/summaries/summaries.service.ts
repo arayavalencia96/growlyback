@@ -39,6 +39,7 @@ import {
   IRealizedProfitDetail,
 } from './interfaces/summaries.interface';
 import { resolveAverageCostAmount } from './average-cost';
+import { operationCashEvents } from '../transfers/operation-cash-events';
 
 @Injectable()
 export class SummariesService {
@@ -183,47 +184,7 @@ export class SummariesService {
           amount: item.amount,
           rate: item.exchangeRateArsPerUsd,
         })),
-        ...operations.flatMap((item): CashProjectionEvent[] => {
-          if (item.type !== 'conversion')
-            return [
-              {
-                id: item._id.toString(),
-                date: item.operationDate,
-                priority: item.type === 'buy' ? 1 : 2,
-                platform: item.platform,
-                currency: item.currency,
-                direction:
-                  item.type === 'sell' ? ('in' as const) : ('out' as const),
-                amount: item.totalAmount ?? item.netAmount,
-                rate: item.exchangeRateArsPerUsd,
-              },
-            ];
-
-          const events: CashProjectionEvent[] = [];
-          if (this.isCashCurrency(item.sourceTicker))
-            events.push({
-              id: `${item._id.toString()}:source`,
-              date: item.operationDate,
-              priority: 0,
-              platform: item.platform,
-              currency: item.sourceTicker,
-              direction: 'out',
-              amount: item.sourceQuantity ?? 0,
-              rate: item.exchangeRateArsPerUsd,
-            });
-          if (this.isCashCurrency(item.ticker))
-            events.push({
-              id: item._id.toString(),
-              date: item.operationDate,
-              priority: 1,
-              platform: item.platform,
-              currency: item.ticker,
-              direction: 'in',
-              amount: item.quantity,
-              rate: item.exchangeRateArsPerUsd,
-            });
-          return events;
-        }),
+        ...operations.flatMap(operationCashEvents),
         ...cashEntries.map((item) => ({
           id: item._id,
           date: item.effectiveAt,
@@ -614,6 +575,15 @@ export class SummariesService {
         a.id.localeCompare(b.id),
     );
     const byId = new Map(operations.map((item) => [item._id.toString(), item]));
+    const conversionSources = new Map(
+      operations
+        .filter(
+          (item) =>
+            item.type === 'conversion' &&
+            !this.isCashCurrency(item.sourceTicker),
+        )
+        .map((item) => [`${item._id.toString()}:source`, item]),
+    );
     const averageCostEvents = new Map<string, PositionProjectionEvent>([
       ...operations.flatMap((item): [string, PositionProjectionEvent][] =>
         item.type === 'conversion'
@@ -688,6 +658,36 @@ export class SummariesService {
       realizedProfit = this.zero();
     const realizedProfitDetails: IRealizedProfitDetail[] = [];
     for (const event of events) {
+      const conversion = conversionSources.get(event.id);
+      if (conversion) {
+        const pool = pools.get(
+          `${conversion.platform}:${conversion.sourceTicker}`,
+        );
+        if (!pool)
+          throw new Error('Conversi\u00f3n sin posici\u00f3n contable.');
+        const book = sliceBookValue(pool, event.quantity);
+        state.hasUnconvertedAmounts ||= book.hasUnconvertedAmounts;
+        const costBasis = { ars: Number(book.ars), usd: Number(book.usd) };
+        const proceeds = this.convert(
+          conversion.totalAmount ?? conversion.netAmount,
+          conversion.currency,
+          conversion.exchangeRateArsPerUsd,
+          state,
+        );
+        const profitOrLoss = this.subtract(proceeds, costBasis);
+        realizedProfit = this.add(realizedProfit, profitOrLoss);
+        realizedProfitDetails.push({
+          operationId: conversion._id.toString(),
+          platform: conversion.platform,
+          ticker: conversion.sourceTicker!,
+          destinationTicker: conversion.ticker,
+          quantity: conversion.sourceQuantity!,
+          operationDate: conversion.operationDate,
+          costBasis,
+          proceeds,
+          profitOrLoss,
+        });
+      }
       const operation = byId.get(event.id);
       if (operation && operation.type !== 'conversion') {
         const proceeds = this.convert(

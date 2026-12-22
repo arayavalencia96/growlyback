@@ -242,8 +242,10 @@ export class InvestmentOperationsService {
         sourceTicker === 'ARS' ? dto.sourceQuantity : dto.quantity;
       const usdQuantity =
         sourceTicker === 'USD' ? dto.sourceQuantity : dto.quantity;
+      const rateRoundingTolerance = Math.abs(usdQuantity * 0.005) + 0.01;
       if (
-        Math.abs(arsQuantity - usdQuantity * dto.exchangeRateArsPerUsd) > 0.01
+        Math.abs(arsQuantity - usdQuantity * dto.exchangeRateArsPerUsd) >
+        rateRoundingTolerance
       )
         throw new BadRequestException(
           'Los montos ARS y USD no coinciden con la cotizaci\u00f3n ingresada.',

@@ -16,7 +16,11 @@ import {
 import { IInvestmentOperationResponse } from './interfaces/investment-operations.interface';
 
 import { LedgerCoordinator } from '../common/services/ledger-coordinator.service';
-import { newRecordDate } from '../common/services/record-date';
+import {
+  newRecordDate,
+  recordDateBoundary,
+  updatedRecordDate,
+} from '../common/services/record-date';
 import { resolveAssetId } from '../assets/asset-catalog';
 
 @Injectable()
@@ -128,7 +132,10 @@ export class InvestmentOperationsService {
         dto.assetId ??
         (dto.ticker === undefined ? current.assetId || undefined : undefined),
       type: dto.type ?? current.type,
-      operationDate: dto.operationDate ?? current.operationDate.toISOString(),
+      operationDate: updatedRecordDate(
+        dto.operationDate,
+        current.operationDate,
+      ).toISOString(),
       quantity: dto.quantity ?? current.quantity,
       unitPrice: dto.unitPrice ?? current.unitPrice,
       totalAmount: dto.totalAmount ?? current.totalAmount ?? current.netAmount,
@@ -307,8 +314,10 @@ export class InvestmentOperationsService {
     if (query.currency) filter.currency = query.currency;
     if (query.dateFrom || query.dateTo)
       filter.operationDate = {
-        ...(query.dateFrom ? { $gte: new Date(query.dateFrom) } : {}),
-        ...(query.dateTo ? { $lte: new Date(query.dateTo) } : {}),
+        ...(query.dateFrom ? { $gte: recordDateBoundary(query.dateFrom) } : {}),
+        ...(query.dateTo
+          ? { $lte: recordDateBoundary(query.dateTo, true) }
+          : {}),
       };
     return filter;
   }

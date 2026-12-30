@@ -1,10 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
+import { compareLedgerEvents } from '../common/services/record-date';
 import type { TransferBookValue, TransferCurrency } from './transfer.contracts';
 
 const scale = 100000000n;
 export interface CashProjectionEvent {
   id: string;
   date: Date;
+  recordedAt?: Date;
   priority: number;
   platform: string;
   currency: TransferCurrency;
@@ -71,14 +73,7 @@ export function projectCash(
   const pools = new Map<string, CashPool>();
   for (const event of [
     ...opening,
-    ...events
-      .filter((event) => event.date <= until)
-      .sort(
-        (a, b) =>
-          a.date.getTime() - b.date.getTime() ||
-          a.priority - b.priority ||
-          a.id.localeCompare(b.id),
-      ),
+    ...events.filter((event) => event.date <= until).sort(compareLedgerEvents),
   ]) {
     const key = `${event.platform.trim().toUpperCase() || 'GENERAL'}:${event.currency}`;
     const pool = pools.get(key) ?? zeroPool();

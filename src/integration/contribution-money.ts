@@ -20,19 +20,6 @@ export function contributionPeriod(date = new Date()): string {
   );
 }
 
-export function contributionDate(value: string): Date {
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  if (!dateOnly && !/^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(value))
-    throw new BadRequestException('La fecha debe incluir su zona horaria.');
-  const date = new Date(dateOnly ? value + 'T00:00:00-03:00' : value);
-  if (
-    !Number.isFinite(date.getTime()) ||
-    (dateOnly && date.toISOString().slice(0, 10) !== value)
-  )
-    throw new BadRequestException('La fecha del aporte no es válida.');
-  return date;
-}
-
 export function contributionMoney(
   amount: number,
   currency: GoalCurrency,

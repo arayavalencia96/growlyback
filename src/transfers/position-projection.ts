@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { compareLedgerEvents } from '../common/services/record-date';
 import {
   decimalUnits,
   moneyString,
@@ -12,6 +13,7 @@ import type { TransferBookValue, TransferCurrency } from './transfer.contracts';
 export interface PositionProjectionEvent {
   id: string;
   date: Date;
+  recordedAt?: Date;
   priority: number;
   platform: string;
   ticker: string;
@@ -31,14 +33,7 @@ export function projectPositions(
 ): Map<string, CashPool> {
   for (const event of [
     ...opening,
-    ...events
-      .filter((item) => item.date <= until)
-      .sort(
-        (a, b) =>
-          a.date.getTime() - b.date.getTime() ||
-          a.priority - b.priority ||
-          a.id.localeCompare(b.id),
-      ),
+    ...events.filter((item) => item.date <= until).sort(compareLedgerEvents),
   ]) {
     const key = `${event.platform.trim().toUpperCase()}:${event.ticker.trim().toUpperCase()}`;
     const pool = pools.get(key) ?? zeroPool();

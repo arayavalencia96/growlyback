@@ -40,6 +40,7 @@ import {
 } from './interfaces/summaries.interface';
 import { resolveAverageCostAmount } from './average-cost';
 import { operationCashEvents } from '../transfers/operation-cash-events';
+import { compareLedgerEvents } from '../common/services/record-date';
 
 @Injectable()
 export class SummariesService {
@@ -176,6 +177,7 @@ export class SummariesService {
         ...movements.map((item) => ({
           id: item._id.toString(),
           date: item.movementDate,
+          recordedAt: item.createdAt,
           priority: item.type === 'contribution' ? 0 : 3,
           platform: item.platform || 'GENERAL',
           currency: item.currency,
@@ -515,6 +517,7 @@ export class SummariesService {
                     {
                       id: `${item._id.toString()}:source`,
                       date: item.operationDate,
+                      recordedAt: item.createdAt,
                       priority: 0,
                       platform: item.platform,
                       ticker: item.sourceTicker ?? '',
@@ -528,6 +531,7 @@ export class SummariesService {
                     {
                       id: item._id.toString(),
                       date: item.operationDate,
+                      recordedAt: item.createdAt,
                       priority: 1,
                       platform: item.platform,
                       ticker: item.ticker,
@@ -544,6 +548,7 @@ export class SummariesService {
               {
                 id: item._id.toString(),
                 date: item.operationDate,
+                recordedAt: item.createdAt,
                 priority: item.type === 'buy' ? 1 : 2,
                 platform: item.platform,
                 ticker: item.ticker,
@@ -568,12 +573,7 @@ export class SummariesService {
           BigInt(item.quantityUnits) * 10n ** BigInt(8 - item.quantityScale),
         bookValue: item.bookValue,
       })),
-    ].sort(
-      (a, b) =>
-        a.date.getTime() - b.date.getTime() ||
-        a.priority - b.priority ||
-        a.id.localeCompare(b.id),
-    );
+    ].sort(compareLedgerEvents);
     const byId = new Map(operations.map((item) => [item._id.toString(), item]));
     const conversionSources = new Map(
       operations
@@ -593,6 +593,7 @@ export class SummariesService {
                 {
                   id: `${item._id.toString()}:source`,
                   date: item.operationDate,
+                  recordedAt: item.createdAt,
                   priority: 0,
                   platform: item.platform,
                   ticker: item.sourceTicker ?? '',
@@ -605,6 +606,7 @@ export class SummariesService {
                 {
                   id: item._id.toString(),
                   date: item.operationDate,
+                  recordedAt: item.createdAt,
                   priority: 1,
                   platform: item.platform,
                   ticker: item.ticker,
@@ -622,6 +624,7 @@ export class SummariesService {
                 {
                   id: item._id.toString(),
                   date: item.operationDate,
+                  recordedAt: item.createdAt,
                   priority: item.type === 'buy' ? 1 : 2,
                   platform: item.platform,
                   ticker: item.ticker,

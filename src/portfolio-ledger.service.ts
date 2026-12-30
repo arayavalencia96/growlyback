@@ -17,6 +17,7 @@ import {
 import type { PortfolioLedgerCandidate } from './portfolio-ledger.interface';
 
 import { ledgerSession } from './common/services/ledger-context';
+import { compareLedgerEvents } from './common/services/record-date';
 import { moneyUnits } from './transfers/cash-projection';
 import {
   CryptoTransferEntry,
@@ -81,8 +82,8 @@ export class PortfolioLedgerService {
               ?.operationDate
           : undefined;
     if (
-      (candidate && this.isBeforeTransferDay(candidate.date, cutoff)) ||
-      (removed && this.isBeforeTransferDay(removed, cutoff))
+      (candidate && candidate.date.getTime() <= cutoff) ||
+      (removed && removed.getTime() <= cutoff)
     )
       throw new ConflictException(
         'No se puede modificar el historial previo a una transferencia: conserva sus saldos y costos contables.',
@@ -121,6 +122,7 @@ export class PortfolioLedgerService {
           currency: item.currency,
           platform: this.normalizePlatform(item.platform),
           date: item.movementDate,
+          recordedAt: item.createdAt,
         })),
       ...operations
         .filter(
@@ -140,14 +142,26 @@ export class PortfolioLedgerService {
           totalAmount: item.totalAmount ?? item.netAmount,
           currency: item.currency,
           date: item.operationDate,
+          recordedAt: item.createdAt,
         })),
     ];
-    if (candidate) events.push(candidate);
-    events.sort(
-      (a, b) =>
-        a.date.getTime() - b.date.getTime() ||
-        this.priority(a) - this.priority(b) ||
-        a.id.localeCompare(b.id),
+    if (candidate) {
+      const original =
+        excluded?.source === 'movement'
+          ? movements.find((item) => item._id.toString() === excluded.id)
+          : excluded?.source === 'operation'
+            ? operations.find((item) => item._id.toString() === excluded.id)
+            : undefined;
+      events.push({
+        ...candidate,
+        recordedAt: original?.createdAt ?? candidate.recordedAt ?? new Date(),
+      });
+    }
+    events.sort((a, b) =>
+      compareLedgerEvents(
+        { ...a, priority: this.priority(a) },
+        { ...b, priority: this.priority(b) },
+      ),
     );
 
     const positions = new Map<string, bigint>();
@@ -250,20 +264,6 @@ export class PortfolioLedgerService {
     if (event.source === 'movement')
       return event.type === 'contribution' ? 0 : 3;
     return event.type === 'conversion' ? 1 : event.type === 'buy' ? 1 : 2;
-  }
-
-  private isBeforeTransferDay(date: Date, cutoff: number): boolean {
-    if (!Number.isFinite(cutoff)) return false;
-    return this.recordDay(date) < this.recordDay(new Date(cutoff));
-  }
-
-  private recordDay(value: Date): string {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/Buenos_Aires',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(value);
   }
 
   private normalizePlatform(value?: string | null): string {

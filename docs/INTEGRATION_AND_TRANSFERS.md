@@ -14,6 +14,12 @@ El alta de operaciones (`POST /investment-operations`) recibe `type: "conversion
 
 En objetivos antiguos (`legacy`), los aportes, extracciones y compras o ventas históricas también forman parte del saldo disponible para validar conversiones. Se conserva la compatibilidad con historiales antiguos sin financiación completa, pero una conversión no puede consumir más efectivo del disponible en su fecha, plataforma y moneda.
 
+## Fechas contables y orden de los movimientos
+
+Los formularios envían la fecha de calendario de `America/Buenos_Aires`. Para un registro del día actual, el servidor conserva la hora real en UTC; para una fecha pasada sin hora explícita, el registro se ubica al final de ese día local y se ordena por `createdAt` respecto de otros registros ingresados al final de ese mismo día. Una fecha con hora y zona explícitas conserva su instante; editar sin cambiar la fecha de calendario conserva el instante existente. Los filtros `dateFrom` y `dateTo` con una fecha sin hora comprenden el día local completo.
+
+El libro, los resúmenes y las proyecciones de caja y posiciones aplican el mismo criterio de orden. No se reasignan las horas de registros anteriores, porque reordenarlos podría alterar el costo contable de transferencias ya confirmadas. Una transferencia conserva su `effectiveAt` y sus valores contables; no se permite agregar, editar ni eliminar movimientos u operaciones con un instante anterior o igual al de la última transferencia confirmada, incluso dentro del mismo día.
+
 ## Configuración
 
 Las variables están documentadas en `.env.template`. Para habilitar la integración se requieren URLs HTTPS en producción y dos secretos distintos de al menos 32 caracteres.

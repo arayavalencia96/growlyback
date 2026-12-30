@@ -1,7 +1,39 @@
 import { BadRequestException } from '@nestjs/common';
 import { projectPositions } from './position-projection';
+import { newRecordDate } from '../common/services/record-date';
 
 describe('position projection', () => {
+  it('uses registration order for backdated conversions on the same day', () => {
+    const date = newRecordDate('2026-12-30', new Date('2026-12-31T15:00:00Z'));
+    const base = {
+      platform: 'NEXO',
+      ticker: 'BTC',
+      currency: 'USD' as const,
+      rate: 1000,
+    };
+    const incoming = {
+      ...base,
+      id: 'in',
+      date,
+      recordedAt: new Date('2026-12-31T15:00:00Z'),
+      priority: 1,
+      direction: 'in' as const,
+      quantity: 100000000n,
+      amount: 100,
+    };
+    const outgoing = {
+      ...base,
+      id: 'out',
+      date,
+      recordedAt: new Date('2026-12-31T15:01:00Z'),
+      priority: 0,
+      direction: 'out' as const,
+      quantity: 100000000n,
+    };
+    expect(
+      projectPositions([], [outgoing, incoming], date).get('NEXO:BTC')?.amount,
+    ).toBe(0n);
+  });
   it('moves quantity and proportional book value without creating gains', () => {
     const positions = projectPositions(
       [],

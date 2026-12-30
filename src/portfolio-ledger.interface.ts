@@ -5,6 +5,7 @@ interface ILedgerCandidateBase {
   platform: string;
   currency: GoalCurrency;
   date: Date;
+  recordedAt?: Date;
 }
 
 export interface ICashMovementCandidate extends ILedgerCandidateBase {
@@ -35,6 +36,7 @@ export interface ITransferAssetCandidate {
   platform: string;
   ticker: string;
   date: Date;
+  recordedAt?: Date;
   type: 'asset_in' | 'asset_out' | 'asset_fee';
   quantityUnits: string;
   quantityScale: number;

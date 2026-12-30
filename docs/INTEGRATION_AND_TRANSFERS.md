@@ -12,6 +12,8 @@ Las operaciones nuevas son siempre conversiones entre dos unidades en la misma p
 
 El alta de operaciones (`POST /investment-operations`) recibe `type: "conversion"`, `sourceTicker`, `sourceQuantity`, `ticker`, `quantity`, `platform`, `currency`, `totalAmount` y `exchangeRateArsPerUsd`. `currency` es ARS o USD; la cotización representa ARS por USD. `unitPrice` es opcional y el servidor lo calcula como valor total dividido por cantidad recibida. Al modificar una operación se recalculan estos valores y se valida el saldo histórico. Las operaciones anteriores de tipo compra o venta siguen visibles en el historial, pero el alta nueva no las admite.
 
+En objetivos antiguos (`legacy`), los aportes, extracciones y compras o ventas históricas también forman parte del saldo disponible para validar conversiones. Se conserva la compatibilidad con historiales antiguos sin financiación completa, pero una conversión no puede consumir más efectivo del disponible en su fecha, plataforma y moneda.
+
 ## Configuración
 
 Las variables están documentadas en `.env.template`. Para habilitar la integración se requieren URLs HTTPS en producción y dos secretos distintos de al menos 32 caracteres.

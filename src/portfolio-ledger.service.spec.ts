@@ -1,5 +1,6 @@
 import { PortfolioLedgerService } from './portfolio-ledger.service';
 import type { IInvestmentOperationCandidate } from './portfolio-ledger.interface';
+import { newRecordDate } from './common/services/record-date';
 
 jest.mock('./goals/goals.service', () => ({
   GoalsService: class GoalsService {},
@@ -48,6 +49,7 @@ function createLedger(
   movements: object[] = [contribution],
   operations: object[] = [],
   trackingMode = 'legacy',
+  transfers: object[] = [],
 ): PortfolioLedgerService {
   const model = (rows: object[]) => ({
     find: () => ({ session: () => ({ exec: () => Promise.resolve(rows) }) }),
@@ -64,12 +66,66 @@ function createLedger(
           openingCashBalances: [],
         }),
     } as never,
-    model([]) as never,
+    model(transfers) as never,
     model([]) as never,
   );
 }
 
 describe('PortfolioLedgerService legacy cash balances', () => {
+  it('allows a conversion after a same-day Cashy contribution', async () => {
+    const contributedAt = new Date('2020-12-30T15:48:51.814Z');
+    const now = new Date('2020-12-30T15:50:00Z');
+    const ledger = createLedger(
+      [{ ...contribution, movementDate: contributedAt }],
+      [],
+      'from_scratch',
+    );
+    await expect(
+      ledger.validate(goalId, 'user', {
+        ...conversion,
+        date: newRecordDate('2020-12-30', now),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      ledger.validate(goalId, 'user', {
+        ...conversion,
+        date: newRecordDate('2020-12-30', new Date('2020-12-31T15:00:00Z')),
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      ledger.validate(goalId, 'user', {
+        ...conversion,
+        date: new Date('2020-12-30T15:47:00Z'),
+      }),
+    ).rejects.toMatchObject({ response: { code: 'INSUFFICIENT_BALANCE' } });
+  });
+
+  it('protects the exact timestamp of an existing transfer on the same day', async () => {
+    const transfer = {
+      _id: 'transfer',
+      kind: 'cash_out',
+      effectiveAt: new Date('2020-12-30T15:00:00Z'),
+      amountUnits: '100',
+      currency: 'ARS',
+      platform: 'NEXO',
+    };
+    const ledger = createLedger([contribution], [], 'from_scratch', [transfer]);
+    await expect(
+      ledger.validate(goalId, 'user', {
+        ...conversion,
+        date: new Date('2020-12-30T14:00:00Z'),
+      }),
+    ).rejects.toMatchObject({ status: 409 });
+    await expect(
+      ledger.validate(goalId, 'user', {
+        ...conversion,
+        date: new Date('2020-12-30T16:00:00Z'),
+        sourceQuantity: 289999,
+        totalAmount: 289999,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
   it.each(['legacy', 'from_scratch'])(
     'allows a conversion using the full contributed balance (%s)',
     async (trackingMode) => {

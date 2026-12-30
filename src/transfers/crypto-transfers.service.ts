@@ -218,6 +218,7 @@ export class CryptoTransfersService implements OnModuleInit {
       ...operations.map((item) => ({
         id: item._id.toString(),
         date: item.operationDate,
+        recordedAt: item.createdAt,
         priority:
           item.type === 'conversion' && item.sourceTicker === asset.ticker
             ? 0

@@ -1,7 +1,58 @@
 import { BadRequestException } from '@nestjs/common';
 import { projectCash, sliceBookValue } from './cash-projection';
+import { newRecordDate } from '../common/services/record-date';
 
 describe('cash projection', () => {
+  it('keeps a completed transfer before backdated entries and uses registration order afterwards', () => {
+    const date = newRecordDate('2026-12-30', new Date('2026-12-31T15:00:00Z'));
+    const base = { platform: 'NEXO', currency: 'ARS' as const, rate: 1000 };
+    const opening = [
+      {
+        ...base,
+        id: 'opening',
+        date: new Date('2026-12-29T12:00:00Z'),
+        priority: 0,
+        direction: 'in' as const,
+        amount: 100,
+      },
+    ];
+    const transfer = {
+      ...base,
+      id: 'transfer',
+      date: new Date('2026-12-30T15:00:00Z'),
+      priority: 3,
+      direction: 'out' as const,
+      amount: 100,
+    };
+    const deposit = {
+      ...base,
+      id: 'deposit',
+      date,
+      recordedAt: new Date('2026-12-31T15:00:00Z'),
+      priority: 3,
+      direction: 'in' as const,
+      amount: 290000,
+    };
+    const conversion = {
+      ...base,
+      id: 'conversion',
+      date,
+      recordedAt: new Date('2026-12-31T15:01:00Z'),
+      priority: 1,
+      direction: 'out' as const,
+      amount: 290000,
+    };
+    expect(
+      projectCash(opening, [conversion, deposit, transfer], transfer.date).get(
+        'NEXO:ARS',
+      )?.amount,
+    ).toBe(0n);
+    expect(
+      projectCash(opening, [conversion, deposit, transfer], date).get(
+        'NEXO:ARS',
+      )?.amount,
+    ).toBe(0n);
+  });
   it('projects balances by normalized platform and currency', () => {
     const pools = projectCash(
       [],

@@ -174,6 +174,7 @@ export class CashTransfersService implements OnModuleInit {
       ...movements.map((item) => ({
         id: item._id.toString(),
         date: item.movementDate,
+        recordedAt: item.createdAt,
         priority: item.type === 'contribution' ? 0 : 3,
         platform: item.platform || 'GENERAL',
         currency: item.currency,

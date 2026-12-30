@@ -16,6 +16,7 @@ export function operationCashEvents(
       {
         id,
         date: operation.operationDate,
+        recordedAt: operation.createdAt,
         priority: operation.type === 'buy' ? 1 : 2,
         platform: operation.platform,
         currency: operation.currency,
@@ -30,6 +31,7 @@ export function operationCashEvents(
     events.push({
       id: `${id}:source`,
       date: operation.operationDate,
+      recordedAt: operation.createdAt,
       priority: 1,
       platform: operation.platform,
       currency: operation.sourceTicker,
@@ -41,6 +43,7 @@ export function operationCashEvents(
     events.push({
       id,
       date: operation.operationDate,
+      recordedAt: operation.createdAt,
       priority: 2,
       platform: operation.platform,
       currency: operation.ticker,

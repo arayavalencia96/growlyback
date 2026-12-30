@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { currentRecordDay } from '../common/services/record-date';
+import { newRecordDate } from '../common/services/record-date';
 import {
   ConflictException,
   ForbiddenException,
@@ -11,11 +11,7 @@ import { Model } from 'mongoose';
 import type { IAuthenticatedUser } from '../common/auth/interfaces/auth.interface';
 import { GoalsService } from '../goals/goals.service';
 import { AccountLinkService } from './account-link.service';
-import {
-  contributionDate,
-  contributionMoney,
-  contributionPeriod,
-} from './contribution-money';
+import { contributionMoney, contributionPeriod } from './contribution-money';
 import { ContributionPreviewDto } from './contribution-preview.dto';
 import {
   ContributionPreview,
@@ -37,9 +33,7 @@ export class ContributionPreviewService {
     user: IAuthenticatedUser,
   ): Promise<CashyContributionPreview> {
     await this.goals.findOneOwned(dto.goalId, user.userId);
-    const parsedDate = contributionDate(dto.movementDate);
-    const movementDate =
-      dto.movementDate === currentRecordDay() ? new Date() : parsedDate;
+    const movementDate = newRecordDate(dto.movementDate);
     const period = contributionPeriod(movementDate);
     if (period !== contributionPeriod())
       throw new ConflictException(

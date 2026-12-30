@@ -20,7 +20,11 @@ import {
 import { IGoalMovementResponse } from './interfaces/goals-movements.interface';
 
 import { LedgerCoordinator } from '../common/services/ledger-coordinator.service';
-import { newRecordDate } from '../common/services/record-date';
+import {
+  newRecordDate,
+  recordDateBoundary,
+  updatedRecordDate,
+} from '../common/services/record-date';
 
 @Injectable()
 export class GoalsMovementsService {
@@ -139,7 +143,10 @@ export class GoalsMovementsService {
       type: dto.type ?? current.type,
       amount: dto.amount ?? current.amount,
       currency: dto.currency ?? current.currency,
-      movementDate: dto.movementDate ?? current.movementDate.toISOString(),
+      movementDate: updatedRecordDate(
+        dto.movementDate,
+        current.movementDate,
+      ).toISOString(),
       exchangeRateArsPerUsd:
         dto.exchangeRateArsPerUsd === undefined
           ? current.exchangeRateArsPerUsd
@@ -277,8 +284,10 @@ export class GoalsMovementsService {
     if (query.currency) filter.currency = query.currency;
     if (query.dateFrom || query.dateTo) {
       filter.movementDate = {
-        ...(query.dateFrom ? { $gte: new Date(query.dateFrom) } : {}),
-        ...(query.dateTo ? { $lte: new Date(query.dateTo) } : {}),
+        ...(query.dateFrom ? { $gte: recordDateBoundary(query.dateFrom) } : {}),
+        ...(query.dateTo
+          ? { $lte: recordDateBoundary(query.dateTo, true) }
+          : {}),
       };
     }
     return filter;

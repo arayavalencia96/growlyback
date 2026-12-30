@@ -162,6 +162,10 @@ export class PortfolioLedgerService {
         this.cashKey(balance.platform, balance.currency),
         this.round(balance.amount),
       );
+    const enforceHistoricalCashBalance =
+      goal.trackingMode !== 'legacy' ||
+      requireCashBalance ||
+      transfers.length > 0;
 
     for (const event of events) {
       if (goal.trackingMode !== 'legacy') {
@@ -214,12 +218,6 @@ export class PortfolioLedgerService {
         (event.source === 'operation' && event.type === 'conversion')
       )
         continue;
-      if (
-        goal.trackingMode === 'legacy' &&
-        !requireCashBalance &&
-        !transfers.length
-      )
-        continue;
       const key = this.cashKey(event.platform, event.currency);
       const delta =
         event.source === 'transfer'
@@ -234,7 +232,9 @@ export class PortfolioLedgerService {
               ? -event.totalAmount
               : event.totalAmount;
       const next = this.round((cash.get(key) ?? 0) + delta);
-      if (next < -0.00000001)
+      // Legacy histories may contain unfunded purchases, but their cash flows
+      // must still be counted when validating subsequent conversions.
+      if (enforceHistoricalCashBalance && next < -0.00000001)
         throw new BadRequestException({
           code: 'INSUFFICIENT_BALANCE',
           message: `Insufficient cash in ${event.currency} on ${event.platform}`,
